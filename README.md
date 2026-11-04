@@ -29,7 +29,32 @@
 
 ### 2. 安装声骸评分脚本
 
-本仓库提供可直接复制的 [`echo-score/`](echo-score/) 目录和同内容的 [`echo-score.zip`](echo-score.zip)。安装步骤：
+新版 OKWW（已验证 v3.7.18 / OK Script 3）支持以下两种插件安装方式。
+
+#### 从 GitHub 添加（推荐）
+
+1. 打开 OKWW 的“插件”页面，点击“从 GitHub 添加”；
+2. 输入仓库地址：`https://github.com/IceHe/okww-xwuid-echo-score`；
+3. 确认安装 `echo-score.zip`，按 OKWW 提示重启。
+
+OKWW 会读取本仓库的 [GitHub Releases](https://github.com/IceHe/okww-xwuid-echo-score/releases)
+附件，并记录来源以检查后续版本更新。输入仓库地址即可，无需输入 ZIP 下载地址。
+
+#### 从 ZIP 添加
+
+1. 下载 [最新插件 ZIP](https://github.com/IceHe/okww-xwuid-echo-score/releases/latest/download/echo-score.zip)；
+2. 打开 OKWW 的“插件”页面，点击“从 ZIP 添加”，选择下载的 `echo-score.zip`，无需解压；
+3. 确认安装，按 OKWW 提示重启。
+
+也可以直接下载仓库中的 [echo-score.zip](https://github.com/IceHe/okww-xwuid-echo-score/raw/refs/heads/main/echo-score.zip)。
+请使用名为 `echo-score.zip` 的插件包；GitHub 的“Code → Download ZIP”和 Release 自动生成的
+“Source code (zip)”包含整个仓库，不符合 OKWW 的插件包结构。
+
+ZIP 本地安装不会记录 GitHub 来源，后续可重新导入新版 ZIP，或通过“从 GitHub 添加”安装以启用更新检查。
+
+#### 手动复制（兼容旧版）
+
+本仓库仍提供可直接复制的 [`echo-score/`](echo-score/) 目录。安装步骤：
 
 1. 解压 `echo-score.zip`，或直接使用仓库中的 `echo-score` 文件夹；
 2. 将整个文件夹复制到 OKWW 安装目录下的：
@@ -44,8 +69,10 @@
    D:\ok-ww\data\apps\ok-ww\working\ok_import\echo-score
    ```
 
-3. 重启 OKWW；
-4. 在 OKWW 的截图/连接页面选择鸣潮窗口并开始捕获，然后到“声骸评分”页面打开“启用声骸评分”（旧版为卡片右上角开关）。评分设置修改后即时生效，无需点击任务“开始”。
+3. 重启 OKWW。
+
+以上任一方式安装后，在 OKWW 的截图/连接页面选择鸣潮窗口并开始捕获，然后到“声骸评分”
+页面打开“启用声骸评分”（旧版为卡片右上角开关）。评分设置修改后即时生效，无需点击任务“开始”。
 
 ### 3. 选择评分模板
 
@@ -63,6 +90,15 @@
 插件加载、设置持久化及恢复回归。完整退出并重启 OKWW 后生效；游戏内显示尚待重启后验收。
 
 源码位于 [`echo-score/`](echo-score/)，其中包含设置页面、后台识别任务、繁简文字规范化、评分逻辑和角色模板数据。`echo-score.zip` 是该目录的打包副本，包含顶层 `echo-score/` 文件夹。
+
+分发仓库更新插件目录或 ZIP 后，GitHub Actions 会先逐文件校验 ZIP，再按 manifest 的版本
+创建 `v<版本号>` Release 并上传 `echo-score.zip`，供 OKWW 的“从 GitHub 添加”读取。
+同版本已有 Release 时只校验附件一致，不覆盖已发布产物；插件内容变化应先递增版本并重新同步。
+仅修改安装说明不改变插件版本。
+
+维护者可在本仓库运行 `python scripts/verify_plugin_package.py` 检查包结构、入口文件和 ZIP 内容；
+本地存在 `.venv` 时应使用该环境的 Python。发布流程见
+[release.yml](.github/workflows/release.yml)。
 
 ### 维护者更新 XW-UID 权重
 

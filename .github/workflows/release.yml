@@ -1,0 +1,65 @@
+name: Publish OKWW plugin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - echo-score/**
+      - echo-score.zip
+      - scripts/verify_plugin_package.py
+      - tests/TestPluginPackage.py
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: echo-score-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test distribution checks
+        run: python -m unittest discover -s tests -p 'Test*.py'
+      - name: Validate plugin files and ZIP
+        id: package
+        run: python scripts/verify_plugin_package.py --github-output "$GITHUB_OUTPUT"
+      - name: Publish installable release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.package.outputs.tag }}
+          VERSION: ${{ steps.package.outputs.version }}
+          ZIP_SHA256: ${{ steps.package.outputs.zip_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/published-plugin"
+            gh release download "$TAG" --pattern echo-score.zip --dir "$RUNNER_TEMP/published-plugin"
+            cmp echo-score.zip "$RUNNER_TEMP/published-plugin/echo-score.zip"
+            echo "Release $TAG already contains the verified package."
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          在 OKWW 的插件页面选择“从 GitHub 添加”，输入：
+
+          https://github.com/${GH_REPO}
+
+          或下载本页附件 echo-score.zip，在插件页面选择“从 ZIP 添加”。无需解压。
+          请使用附件中的插件 ZIP；GitHub 自动生成的 Source code 压缩包不适用于插件导入。
+          安装或更新后，按 OKWW 提示重启，再打开“声骸评分”。
+
+          版本：${VERSION}
+          SHA-256：${ZIP_SHA256}
+          EOF
+          gh release create "$TAG" echo-score.zip \
+            --target "$GITHUB_SHA" --title "声骸评分 $TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" --latest

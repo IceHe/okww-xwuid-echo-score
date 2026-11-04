@@ -14,3 +14,13 @@
 上述同步要求也应维护在主项目 `E:/ok-wuthering-waves/AGENTS.md` 中。
 仅修改文档时，提交并推送对应文档即可，无需递增评分包版本或重打内容未变化的产物。
 维护说明见主项目 `docs/echo-score-maintenance.md`。
+
+## OKWW 插件安装与 GitHub Release
+
+- `echo-score.zip` 是“从 ZIP 添加”使用的插件包；必须保留且只包含顶层 `echo-score/` 下的插件文件。
+- “从 GitHub 添加”读取已发布的 GitHub Release 附件，不能仅将 ZIP 提交到仓库。
+- `.github/workflows/release.yml` 在 `main` 的插件文件或 ZIP 更新后校验包内容，再按 manifest
+  版本创建 `v<版本号>` Release 并上传 `echo-score.zip`。提交推送后应确认工作流成功、附件可下载。
+- 插件内容变化先递增 manifest 版本、同步并打包；同版本已有 Release 时不得覆盖不同内容的附件。
+- 修改打包或发布流程时，运行 `scripts/verify_plugin_package.py` 和 `tests/TestPluginPackage.py`，
+  并用实际 OKWW 框架验证本地 ZIP 导入、GitHub Release 发现与附件下载。
