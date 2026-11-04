@@ -1,24 +1,32 @@
 """Visible settings card for the portable Echo Score package."""
 
+from importlib.util import find_spec
+
 from ok import BaseTask
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCompleter
-from qfluentwidgets import EditableComboBox, SwitchButton
+from PySide6.QtWidgets import QComboBox, QCompleter
 
 from echo_score import (
     DEFAULT_TEMPLATE, matching_template_names, resolve_template_name, template_names,
 )
 
 
-class _TemplateSearchComboBox(EditableComboBox):
+class _TemplateSearchComboBox(QComboBox):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.NoInsert)
+        self.lineEdit().returnPressed.connect(self._onReturnPressed)
+
     def _onReturnPressed(self):
-        exact_index = self.findText(self.text())
-        if exact_index >= 0:
-            self.setCurrentIndex(exact_index)
-            return
-        matches = matching_template_names(self.text())
-        if len(matches) == 1:
-            self.setCurrentIndex(self.findText(matches[0]))
+        index = self.findText(self.currentText())
+        if index < 0:
+            matches = matching_template_names(self.currentText())
+            if len(matches) == 1:
+                index = self.findText(matches[0])
+        if index >= 0:
+            self.setCurrentIndex(index)
+            self.setEditText(self.itemText(index))
 
 
 class EchoScoreSettingsTask(BaseTask):
@@ -26,6 +34,9 @@ class EchoScoreSettingsTask(BaseTask):
         super().__init__(*args, **kwargs)
         self.name = "声骸评分设置"
         self.description = "配置评分模板；修改后立即生效"
+        # OK Script 3 uses a declared plugin page instead of the removed
+        # TaskCard. Keep this task as the owner of the existing saved config.
+        self.visible = find_spec("ok.ui.qt.kit") is None
         self.default_config.update({
             "启用声骸评分": True,
             "自动匹配评分模板": False,
@@ -33,7 +44,7 @@ class EchoScoreSettingsTask(BaseTask):
             "Show Debug Boxes": False,
         })
         self.config_type.update({
-            "启用声骸评分": {"hidden": True},
+            "启用声骸评分": {"hidden": self.visible},
             "角色评分模板": {"type": "drop_down", "options": template_names()},
             # Imported packages are a user-facing distribution. OCR boxes are
             # a development diagnostic and must not appear in this UI.
@@ -47,6 +58,10 @@ class EchoScoreSettingsTask(BaseTask):
         })
 
     def _install_total_switch(self, card):
+        # Only legacy TaskCard hosts use Fluent Widgets. Importing it on the
+        # minimal Qt runtime loads incompatible leftover QtSvgWidgets DLLs.
+        from qfluentwidgets import SwitchButton
+
         if getattr(card, "_echo_total_switch", None) is not None:
             return
         for button in (card.start_button, card.pause_button, card.stop_button):
@@ -73,26 +88,34 @@ class EchoScoreSettingsTask(BaseTask):
             return
         old_combo = widget.combo_box
         combo = _TemplateSearchComboBox(widget)
-        combo.addItems(widget.tr_options)
-        combo.setFixedWidth(330)
-        combo.setPlaceholderText("输入角色名搜索")
+        options = getattr(widget, "options", None)
+        translated_options = [old_combo.itemText(i) for i in range(old_combo.count())]
+        values = dict(zip(translated_options, options)) if options is not None else widget.tr_dict
+        combo.addItems(translated_options)
+        combo.lineEdit().setPlaceholderText("输入角色名搜索")
         selected = resolve_template_name(widget.config.get(widget.key))
-        translated = next((text for text, value in widget.tr_dict.items()
+        translated = next((text for text, value in values.items()
                            if value == selected), selected)
         combo.setCurrentIndex(combo.findText(translated))
-        completer = QCompleter(widget.tr_options, combo)
+        completer = QCompleter(translated_options, combo)
         completer.setCaseSensitivity(Qt.CaseInsensitive)
         completer.setFilterMode(Qt.MatchContains)
         completer.setCompletionMode(QCompleter.PopupCompletion)
         combo.setCompleter(completer)
         combo.currentTextChanged.connect(
-            lambda text: widget.update_config(widget.tr_dict[text])
-            if text in widget.tr_dict else None
+            lambda text: widget.update_config(values[text])
+            if text in values else None
         )
-        widget.layout.replaceWidget(old_combo, combo)
+        if hasattr(widget, "set_control"):
+            widget.set_control(combo)
+        else:
+            widget.layout.replaceWidget(old_combo, combo)
+        combo.setFixedWidth(330)
         old_combo.deleteLater()
         widget.combo_box = combo
         widget._template_completer = completer
+        if widget.config.get(widget.key) != selected:
+            widget.update_config(selected)
 
     def validate_config(self, key, value):
         if key == "角色评分模板" and resolve_template_name(value) != value:
@@ -113,6 +136,8 @@ def _patch_imported_task_card():
     existing card constructor makes the customization deterministic while
     leaving every non-Echo task untouched.
     """
+    if find_spec("ok.ui.qt.tasks.TaskCard") is None:
+        return
     from ok.ui.qt.tasks.TaskCard import TaskCard
 
     if getattr(TaskCard, "_echo_score_card_patch", False):
