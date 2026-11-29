@@ -4,6 +4,7 @@ from ok import TriggerTask, og
 
 from echo_score import DEFAULT_TEMPLATE
 from echo_capture_recovery import read_echo_frame
+from echo_character_context import EchoCharacterContext
 from echo_runtime import EchoScoreRuntime
 from echo_overlay_recovery import ensure_echo_overlay
 from echo_stat_overlay import ECHO_STAT_PAINTER_KEY, EchoStatBoxPainter, analyze_echo_stats
@@ -22,6 +23,7 @@ class EchoScoreOverlayTask(TriggerTask):
         self.visible = False
         self.painter = EchoStatBoxPainter()
         self.auto_matched_template = None
+        self.character_context = EchoCharacterContext()
 
     def on_create(self):
         self._enabled = True
@@ -79,6 +81,8 @@ class EchoScoreOverlayTask(TriggerTask):
     def render_score(self):
         overlay = self._ensure_overlay()
         if overlay is None:
+            self.character_context.reset()
+            self.auto_matched_template = None
             return False
         settings = self._settings()
         # The portable import is always a non-development build. Ignore stale
@@ -92,18 +96,28 @@ class EchoScoreOverlayTask(TriggerTask):
                 and self.painter.rectangles):
             return False
 
-        frame = read_echo_frame(self, hwnd_window, direct=True)
+        frame = read_echo_frame(self, hwnd_window, direct=True, include_image=True)
         if frame is None:
             self._clear(overlay, True)
             return False
-        boxes, width, height = frame
+        boxes, width, height, image = frame
         if getattr(self, "score_runtime", None) is not None and self.score_runtime.stopped:
             return False
+        auto_match = bool(settings.get("自动匹配评分模板", False))
+        context_template = None
+        if auto_match:
+            context_template, clear_remembered = self.character_context.observe(image, boxes)
+            if clear_remembered:
+                self.auto_matched_template = None
+        else:
+            self.character_context.reset()
+            self.auto_matched_template = None
         analysis = analyze_echo_stats(
             boxes, width, height,
             settings.get("角色评分模板", DEFAULT_TEMPLATE),
-            auto_match=bool(settings.get("自动匹配评分模板", False)),
+            auto_match=auto_match,
             remembered_template=getattr(self, "auto_matched_template", None),
+            context_template=context_template,
         )
         if getattr(analysis, "selected_template", None):
             self.auto_matched_template = analysis.selected_template
@@ -122,6 +136,8 @@ class EchoScoreOverlayTask(TriggerTask):
         return True
 
     def _clear(self, overlay, include_status=False):
+        self.character_context.reset()
+        self.auto_matched_template = None
         self.painter.update([])
         overlay.clear_draw(ECHO_STAT_PAINTER_KEY)
         if include_status:

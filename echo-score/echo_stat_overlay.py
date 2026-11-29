@@ -74,7 +74,7 @@ def find_echo_stat_rectangles(ocr_boxes, screen_width, screen_height):
 
 
 def analyze_echo_stats(ocr_boxes, screen_width, screen_height, template_name,
-                       auto_match=False, remembered_template=None):
+                       auto_match=False, remembered_template=None, context_template=None):
     """Recognize one Echo panel and calculate its row and total scores."""
     if not screen_width or not screen_height:
         return EchoStatAnalysis((), (), "")
@@ -96,7 +96,7 @@ def analyze_echo_stats(ocr_boxes, screen_width, screen_height, template_name,
     )
     screen_text = " ".join(str(box.name) for box in ocr_boxes)
     matched_template = auto_match_template(ocr_boxes) if auto_match else None
-    automatic_template = matched_template or (remembered_template if auto_match else None)
+    automatic_template = (matched_template or context_template or remembered_template) if auto_match else None
     if automatic_template:
         template_name = automatic_template
     is_tuning_page = any(marker in screen_text for marker in (
@@ -125,8 +125,11 @@ def analyze_echo_stats(ocr_boxes, screen_width, screen_height, template_name,
     rectangles += tuple(row.rectangle((255, 255, 255)) for row in sub_rows)
     if score is None:
         return EchoStatAnalysis(rectangles, (), "", selected_template=matched_template or "")
+    source_label = ""
+    if automatic_template:
+        source_label = " (当前共鸣者)" if context_template and not matched_template else " (自动匹配)"
     summary = (
-        f"评分模板：{template_name}{' (自动匹配)' if automatic_template else ''}\n"
+        f"评分模板：{template_name}{source_label}\n"
         f"当前评分：{score.current_score:.2f}\n"
         f"理论最高：{score.potential_score:.2f}"
     )
