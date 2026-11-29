@@ -1,7 +1,7 @@
 {
   "file_name": "echo-score",
   "script_name": "声骸评分",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "tasks": [
     [
       "echo_score_settings",

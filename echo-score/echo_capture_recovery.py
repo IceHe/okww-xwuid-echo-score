@@ -10,7 +10,7 @@ from ok.task.exceptions import CaptureException
 logger = Logger.get_logger(__name__)
 
 
-def read_echo_frame(task, window=None, *, direct=False, debug_boxes=False, include_image=False):
+def read_echo_frame(task, window=None, *, direct=False, debug_boxes=False):
     """Discard OCR from a capture that disappeared or changed during reading.
 
     Task.width/height dereference executor.method on every access. Reading
@@ -21,7 +21,6 @@ def read_echo_frame(task, window=None, *, direct=False, debug_boxes=False, inclu
     if capture is None:
         return None
     hwnd = getattr(window, "hwnd", None)
-    image = None
     try:
         if direct:
             # Never use executor.frame: it waits indefinitely while the host
@@ -58,7 +57,7 @@ def read_echo_frame(task, window=None, *, direct=False, debug_boxes=False, inclu
     if direct and debug_boxes:
         from ok.core.events import communicate
         communicate.emit_draw_box("echo-score-ocr", boxes, "red")
-    return (boxes, width, height, image) if include_image else (boxes, width, height)
+    return boxes, width, height
 
 
 class CaptureRecoveryMonitor:
